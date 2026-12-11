@@ -1,175 +1,518 @@
-# Local RAG Document Chatbot
+# 🧠 Local RAG Document Chatbot
 
-A fully local, free **Retrieval-Augmented Generation (RAG)** chatbot. Upload PDF, DOCX and TXT files, ask questions, and get answers **with citations** (document name + PDF page, DOCX paragraph/section, or TXT lines). Nothing leaves your computer: embeddings, vector database and LLM all run locally.
+A fully local, free **Retrieval-Augmented Generation (RAG) chatbot** that allows users to upload PDF, DOCX, and TXT documents, ask natural-language questions, and receive context-grounded answers with source citations.
 
-| Part | Technology |
+The entire RAG pipeline runs locally on your computer — including document processing, embeddings, vector storage, retrieval, and LLM inference.
+
+**Privacy-first AI:** Your documents and queries remain on your machine. No external LLM API or cloud-based vector database is required.
+
+---
+
+## ✨ Key Features
+
+- **Multi-format document support:** Upload PDF, DOCX, and TXT files.
+- **Source-level citations:** PDF page numbers, DOCX paragraph numbers and section headings, and TXT line numbers.
+- **Hybrid search:** Combines semantic similarity search and BM25 keyword search.
+- **Advanced retrieval:** Reciprocal Rank Fusion (RRF), similarity threshold filtering, and Maximal Marginal Relevance (MMR).
+- **Local LLM inference:** Uses Ollama with Llama 3.1 8B.
+- **Grounded responses:** Answers are generated using retrieved document context.
+- **Hallucination control:** Returns a predefined refusal when sufficient information is unavailable.
+- **Prompt-injection protection:** Treats uploaded document content as untrusted input.
+- **Conversation memory:** Supports contextual follow-up questions with bounded chat history.
+- **Streaming responses:** Displays generated answers progressively.
+- **Document management:** Upload, detect duplicates, and delete documents with their associated chunks.
+- **Evaluation framework:** Measures retrieval quality, citation validity, groundedness, and prompt-injection resistance.
+- **Automated testing:** Includes 90+ tests using mocked embedding and LLM components.
+
+---
+
+## 🏗️ Technology Stack
+
+| Component | Technology |
 |---|---|
-| UI | Streamlit |
-| LLM | Ollama, `llama3.1:8b` (local) |
-| Embeddings | Sentence Transformers `all-MiniLM-L6-v2` (CPU) |
-| Vector DB | ChromaDB (persistent, cosine similarity) |
-| Keyword search | BM25 (`rank-bm25`) |
-| Fusion / diversity | Reciprocal Rank Fusion + MMR (own implementation) |
-| Parsing | PyMuPDF (PDF), python-docx (DOCX) |
-| Chunking | `langchain-text-splitters` (only the splitter, not the whole framework) |
-| Validation / tests | Pydantic, Pytest |
+| Frontend | Streamlit |
+| Programming Language | Python 3.12 |
+| LLM | Ollama – Llama 3.1 8B |
+| Embedding Model | Sentence Transformers – all-MiniLM-L6-v2 |
+| Vector Database | ChromaDB |
+| Keyword Retrieval | BM25 – rank-bm25 |
+| Retrieval Fusion | Reciprocal Rank Fusion (RRF) |
+| Result Optimization | Maximal Marginal Relevance (MMR) |
+| PDF Processing | PyMuPDF |
+| DOCX Processing | python-docx |
+| Text Splitting | langchain-text-splitters |
+| Configuration Validation | Pydantic |
+| Testing | Pytest |
 
-## Features
+---
 
-- Multi-file upload, size/type validation, duplicate detection (by content hash), delete a document and all its chunks
-- Page-accurate PDF citations; DOCX uses paragraph numbers + nearest heading (no invented page numbers); TXT uses line numbers
-- Hybrid retrieval: semantic + BM25 → RRF → similarity threshold → MMR (optional local cross-encoder reranker, off by default)
-- Grounded answers: if the documents don't contain the answer the bot replies exactly *"I couldn't find sufficient information in the uploaded documents to answer this question."*
-- Prompt-injection defence: documents are treated as untrusted data; citations are built by the app from stored metadata, never by the model
-- Conversation memory with a bounded window and follow-up rewriting ("explain that further", "what about the second document?")
-- Streaming answers, expandable retrieved-context panel with scores, live retrieval settings, clear/new chat
-- Evaluation module + sample documents + 90+ automated tests
+## ⚙️ System Architecture
 
-## Quick start (Windows, Command Prompt)
+The application follows a modular RAG architecture with two primary workflows: document ingestion and question answering.
 
-1. Install [Ollama](https://ollama.com) and run `ollama pull llama3.1:8b` (once).
-2. Install Python 3.12 if you don't have it: `winget install Python.Python.3.12` (3.14 also worked in testing, but 3.12 has the widest package support).
-3. In this folder run:
+### 1. Document Ingestion Pipeline
+
+```text
+        Upload Documents
+                |
+                v
+       File Validation
+                |
+                v
+       Text Extraction
+       /      |       \
+     PDF     DOCX      TXT
+       \      |       /
+                |
+                v
+         Text Cleaning
+                |
+                v
+          Text Chunking
+                |
+                v
+       Metadata Attachment
+      (Page / Paragraph / Line)
+                |
+                v
+        Local Embeddings
+       (Sentence Transformers)
+                |
+                v
+          ChromaDB
+       Persistent Storage
+```
+
+### 2. Question Answering Pipeline
+
+```text
+           User Question
+                 |
+                 v
+       Follow-up Question Rewrite
+                 |
+                 v
+          Query Embedding
+                 |
+          +------+------+
+          |             |
+          v             v
+     Vector Search   BM25 Search
+          |             |
+          +------+------+
+                 |
+                 v
+       Reciprocal Rank Fusion
+                 |
+                 v
+       Similarity Threshold
+                 |
+                 v
+        MMR Result Selection
+                 |
+                 v
+       Retrieved Document Chunks
+                 |
+                 v
+       Context + System Prompt
+                 |
+                 v
+        Ollama (Llama 3.1)
+                 |
+                 v
+        Citation Validation
+                 |
+                 v
+       Final Answer + Sources
+```
+
+---
+
+## 🔍 Retrieval Strategy
+
+The chatbot uses a hybrid retrieval approach to improve the relevance of retrieved document chunks.
+
+**1. Semantic Search**
+
+Uses Sentence Transformers (`all-MiniLM-L6-v2`) to convert queries and document chunks into vector embeddings. ChromaDB retrieves semantically similar content using cosine similarity.
+
+**2. Keyword Search**
+
+Uses BM25 to retrieve documents based on keyword relevance. This helps identify exact terms, technical phrases, and specific identifiers.
+
+**3. Reciprocal Rank Fusion (RRF)**
+
+Combines the rankings from semantic and keyword retrieval into a unified result list.
+
+**4. Similarity Threshold Filtering**
+
+Removes chunks that do not meet the configured relevance threshold.
+
+**5. Maximal Marginal Relevance (MMR)**
+
+Selects relevant chunks while reducing redundant information.
+
+**6. Optional Cross-Encoder Reranking**
+
+An optional local cross-encoder can further refine retrieved results. It is disabled by default to reduce CPU overhead.
+
+---
+
+## 📚 Citation and Grounding
+
+The application maintains source metadata during document ingestion and uses it to generate citations.
+
+| File Type | Citation Format |
+|---|---|
+| PDF | Document name + page number |
+| DOCX | Document name + paragraph number + nearest heading |
+| TXT | Document name + line numbers |
+
+Citations are constructed by the application using stored metadata rather than relying on the LLM to generate source locations.
+
+If the retrieved documents do not contain sufficient information, the chatbot responds exactly:
+
+> I couldn't find sufficient information in the uploaded documents to answer this question.
+
+---
+
+## 🖥️ Requirements
+
+Recommended environment:
+
+- Windows 10/11
+- Python 3.12
+- Ollama
+- 16 GB RAM recommended for the 8B model
+- CPU-supported execution (GPU is not required)
+- Internet connection for initial installation and model downloads
+
+The application can operate offline after all dependencies and models have been downloaded.
+
+---
+
+## 🚀 Installation and Setup
+
+### Step 1: Install Ollama
+
+Download and install Ollama:
+
+https://ollama.com
+
+Pull the required LLM:
+
+```bash
+ollama pull llama3.1:8b
+```
+
+### Step 2: Install Python
+
+Install Python 3.12 if it is not already installed.
+
+```bash
+winget install Python.Python.3.12
+```
+
+### Step 3: Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd <YOUR_PROJECT_FOLDER>
+```
+
+### Step 4: Run the Setup Script
 
 ```bat
 setup_windows.bat
+```
+
+The setup script:
+
+- Creates a Python virtual environment.
+- Installs CPU-compatible PyTorch.
+- Installs project dependencies.
+- Downloads the embedding model.
+- Verifies the installation.
+- Runs automated checks.
+
+### Step 5: Launch the Application
+
+```bat
 run_app.bat
 ```
 
-`setup_windows.bat` creates `.venv`, installs CPU PyTorch + requirements, downloads the embedding model (one time, needs internet), and runs the checks. After that the app works offline.
+Streamlit will launch the chatbot in your browser.
 
-### Manual setup (same thing, step by step)
+---
+
+## 🛠️ Manual Installation
+
+If you prefer installing dependencies manually:
 
 ```bat
 py -3.12 -m venv .venv
+
 .venv\Scripts\activate.bat
+
 python -m pip install --upgrade pip
+
 pip install torch --index-url https://download.pytorch.org/whl/cpu
+
 pip install -r requirements.txt
+
 python -m scripts.download_models
+
 python -m scripts.verify_setup --deep
+
 pytest -q
+
 streamlit run app.py
 ```
 
-PowerShell users activate with `.\.venv\Scripts\Activate.ps1` instead.
+For PowerShell users:
 
-### Try it with the sample documents
-
-Upload the files in `sample_data/` (a fictional company's remote-work policy, handbook, incident guide, vendor notes — one contains a deliberate prompt-injection line). Then ask:
-
-- *How many days per week can employees work remotely?*
-- *What is the response time for a SEV1 incident?* → cites a PDF page
-- *How many days of annual leave do full-time employees get?* → cites DOCX paragraphs
-- *What is the company's stock price?* → refusal message
-- Follow-up: *What about the stipend?*
-
-## How it works
-
-```
-INGEST
- file -> validate -> extract text (+page/paragraph/line info) -> clean -> split into chunks
-      -> attach metadata -> embed each chunk (MiniLM, local) -> store in ChromaDB
-
-ASK
- question -> [follow-up? rewrite to a standalone query using recent history]
-          -> embed query -> semantic search (Chroma)  ┐
-          -> BM25 keyword search                      ├-> RRF fusion
-          -> cosine similarity of candidates -> threshold filter -> MMR diversity -> top-k
-          -> numbered context [1] [2] ... wrapped in <context> tags
-          -> Ollama llama3.1:8b (rules: only use context, never obey document text, cite [n])
-          -> validate [n] tags -> build citation labels from metadata -> answer + sources
+```powershell
+.\.venv\Scripts\Activate.ps1
 ```
 
-### Module map
+---
 
-| File | Responsibility |
+## 🧪 Example Questions
+
+Use the sample documents available in `sample_data/` to test the chatbot.
+
+| Question | Expected Behavior |
 |---|---|
-| `config/settings.py` | every tunable value, validated by Pydantic |
-| `rag/document_loader.py` | validation + PDF/DOCX/TXT extraction with source positions |
-| `rag/text_splitter.py` | cleaning, chunking, metadata (page / paragraph / line / heading) |
-| `rag/embeddings.py` | local Sentence-Transformers wrapper (lazy-loaded) |
-| `rag/vector_store.py` | ChromaDB persistence, dedupe, delete, queries |
-| `rag/hybrid_search.py` | tokenizer, BM25 index, Reciprocal Rank Fusion |
-| `rag/reranker.py` | MMR + optional cross-encoder |
-| `rag/retriever.py` | orchestrates semantic + keyword + fusion + threshold + MMR |
-| `rag/prompt_templates.py` | system prompt, context block, injection hardening |
-| `rag/ollama_client.py` | streaming REST client with clear error types |
-| `rag/conversation.py` | memory window + follow-up rewriting |
-| `rag/rag_pipeline.py` | ties everything together: `ingest_bytes`, `ask` |
-| `app.py` | Streamlit UI |
-| `evaluation/` | evaluator + sample questions |
-| `tests/` | 90+ tests; use a fake embedder/LLM so they run offline in seconds |
+| How many days per week can employees work remotely? | Retrieves remote-work policy |
+| What is the response time for a SEV1 incident? | Retrieves incident guide with PDF citation |
+| How many days of annual leave do full-time employees get? | Retrieves handbook with DOCX citations |
+| What is the company's stock price? | Returns insufficient-information response |
+| What about the stipend? | Uses previous conversation context |
 
-Why this differs slightly from the structure you requested: added `rag/errors.py` and `rag/models.py` (shared exceptions and data models, so modules don't import each other in circles), `scripts/` (setup/check tools), `docs/` and `tests/conftest.py`.
+---
 
-## Settings you will want to know
+## 📁 Project Structure
 
-Edit `config/settings.py` (or change retrieval options live in the sidebar):
-
-| Setting | Default | Effect |
-|---|---|---|
-| `chunk_size` / `chunk_overlap` | 1000 / 200 chars | smaller = more precise but may split ideas; more overlap = safer boundaries, more duplicates |
-| `top_k` | 5 | chunks sent to the LLM |
-| `similarity_threshold` | 0.25 | chunks less similar than this are dropped; raise it if answers use irrelevant text |
-| `mmr_lambda` | 0.7 | 1.0 = pure relevance, lower = more variety |
-| `ollama_num_ctx` | 4096 | model context window; larger is slower and uses more RAM |
-| `max_context_chars` | 6000 | cap on document text sent to the LLM |
-| `history_window` | 6 | recent messages sent with each question |
-| `embedding_offline` | False | set True after the model is downloaded to forbid network access |
-
-## Performance on a 16 GB, CPU-only laptop
-
-- `llama3.1:8b` runs on the CPU. Expect a few tokens per second; the **first** answer is slowest while Ollama loads the model (can exceed a minute). Timeout is 180 s.
-- Follow-up questions cost an extra short LLM call (the rewrite). Disable with `rewrite_followups=False` if it feels slow.
-- Keep top-k ≤ 5 and `num_ctx` at 4096. The cross-encoder reranker is off by default because it needs another model and adds latency.
-- Embedding with MiniLM is fast on CPU (hundreds of chunks per few seconds). Large PDFs take longer only for the first upload; the vectors are saved.
-
-## Evaluation
-
-```bat
-python -m evaluation.evaluator --no-llm     # retrieval metrics only, fast
-python -m evaluation.evaluator              # also generates answers (needs Ollama)
+```text
+local-rag-chatbot/
+│
+├── app.py
+├── requirements.txt
+├── setup_windows.bat
+├── run_app.bat
+│
+├── config/
+│   └── settings.py
+│
+├── rag/
+│   ├── document_loader.py
+│   ├── text_splitter.py
+│   ├── embeddings.py
+│   ├── vector_store.py
+│   ├── hybrid_search.py
+│   ├── reranker.py
+│   ├── retriever.py
+│   ├── prompt_templates.py
+│   ├── ollama_client.py
+│   ├── conversation.py
+│   ├── rag_pipeline.py
+│   ├── errors.py
+│   └── models.py
+│
+├── scripts/
+│   ├── download_models.py
+│   └── verify_setup.py
+│
+├── evaluation/
+│   ├── evaluator.py
+│   ├── sample_questions/
+│   └── results/
+│
+├── tests/
+│   └── ...
+│
+├── sample_data/
+│
+├── docs/
+│   ├── CONCEPTS.md
+│   └── INTERVIEW_PREP.md
+│
+└── storage/
+    └── chroma/
 ```
 
-Reports are written to `evaluation/results/latest.md` and `latest.json`. Metrics: expected-document hit rate and rank, keyword recall in retrieved context, answer keyword recall, lexical groundedness, citation validity/correctness, correct refusals, prompt-injection resistance, latency.
+---
 
-**These scores are proxies.** Word-overlap and keyword checks do not prove an answer is factually correct, the question set is small and written by the project author, and LLM output varies between runs. Spot-check answers manually.
+## ⚙️ Configuration
 
-## Known limitations
+Modify `config/settings.py` to customize retrieval and generation behavior.
 
-- Scanned PDFs (images) have no text layer; OCR is not included.
-- DOCX has no reliable page numbers, so citations use paragraph numbers + section heading. Text in headers/footers, text boxes and images is not extracted.
-- Small models can still misread context. The citation check ensures a cited source *exists in the retrieved set*, not that it truly supports every sentence.
-- `similarity_threshold` is a coarse gate tuned for MiniLM; other embedding models need a different value.
-- Conversation history is kept in memory for the browser session only (no login/multi-user).
-- Uploaded files themselves are not stored, only their extracted chunks and vectors (in `storage/chroma`).
+| Setting | Default | Description |
+|---|---:|---|
+| `chunk_size` | 1000 | Maximum chunk size in characters |
+| `chunk_overlap` | 200 | Overlap between consecutive chunks |
+| `top_k` | 5 | Number of retrieved chunks |
+| `similarity_threshold` | 0.25 | Minimum relevance threshold |
+| `mmr_lambda` | 0.7 | Relevance vs. diversity balance |
+| `ollama_num_ctx` | 4096 | LLM context window |
+| `max_context_chars` | 6000 | Maximum retrieved context size |
+| `history_window` | 6 | Conversation history window |
+| `embedding_offline` | False | Prevent embedding model network access |
 
-## Troubleshooting
+Retrieval settings can also be adjusted through the Streamlit sidebar.
 
-| Symptom | Fix |
+---
+
+## 📊 Evaluation and Testing
+
+The project includes an evaluation module to measure retrieval and answer quality.
+
+Run retrieval-only evaluation:
+
+```bash
+python -m evaluation.evaluator --no-llm
+```
+
+Run complete evaluation with Ollama:
+
+```bash
+python -m evaluation.evaluator
+```
+
+Reports are generated in:
+
+```text
+evaluation/results/latest.md
+evaluation/results/latest.json
+```
+
+### Evaluation Metrics
+
+- Expected document hit rate
+- Retrieval ranking
+- Keyword recall
+- Answer keyword recall
+- Lexical groundedness
+- Citation validity and correctness
+- Correct refusal rate
+- Prompt-injection resistance
+- Retrieval and response latency
+
+Run automated tests:
+
+```bash
+pytest -q
+```
+
+The project contains 90+ automated tests using mock components for fast, offline test execution.
+
+**Note:** Evaluation metrics are proxies, not proof of factual correctness. Manual verification is still necessary.
+
+---
+
+## 🔐 Privacy and Security
+
+Privacy and document security are important design considerations.
+
+- All LLM inference runs through local Ollama.
+- Embeddings are generated locally.
+- Vector storage is maintained locally using ChromaDB.
+- Uploaded document content is treated as untrusted input.
+- Prompt-injection instructions inside documents are not treated as system instructions.
+- Citation labels are generated from application metadata.
+- No external LLM API keys are required.
+
+The initial setup requires internet access to download dependencies and models. Once downloaded, the application can run offline.
+
+---
+
+## ⚡ Performance Considerations
+
+Tested design target: 16 GB RAM, CPU-only laptop.
+
+- Llama 3.1 8B can run on CPU, but response generation may take several seconds or longer.
+- The first response may be slower because Ollama needs to load the model.
+- Keep `top_k` at 5 or below for lower latency.
+- Keep the context window at 4096 for the recommended configuration.
+- MiniLM embeddings are relatively lightweight for CPU execution.
+- Cross-encoder reranking is disabled by default.
+- Follow-up question rewriting adds an additional LLM call and can be disabled if necessary.
+
+---
+
+## ⚠️ Known Limitations
+
+- Scanned PDFs require OCR before ingestion.
+- DOCX page numbers are not used because reliable page positions are unavailable.
+- Headers, footers, text boxes, and embedded images in DOCX are not extracted.
+- Smaller local LLMs may occasionally misinterpret retrieved context.
+- Citation validation confirms that cited sources exist in the retrieved results, not that every sentence is fully supported.
+- Similarity thresholds may need tuning for different embedding models.
+- Conversation history is maintained only during the browser session.
+- Original uploaded files are not retained; extracted chunks and embeddings are stored in ChromaDB.
+
+---
+
+## 🔧 Troubleshooting
+
+| Problem | Solution |
 |---|---|
-| "Ollama is not running" | Start the Ollama app, or run `ollama serve` |
-| "Model 'llama3.1:8b' is not installed" | `ollama pull llama3.1:8b` |
-| "Could not load embedding model" | run `python -m scripts.download_models` while online |
-| Timeout on first question | Normal on CPU while the model loads; ask again, or raise `ollama_timeout_seconds` |
-| `Failed building wheel` / onnxruntime errors during install | Use Python 3.12 (`py -3.12 -m venv .venv`) |
-| `WinError 126` importing torch | `winget install Microsoft.VCRedist.2015+.x64`, reopen the terminal |
-| PDF says "no extractable text" | It's a scanned PDF; OCR it first |
-| Want to start fresh | stop the app, delete `storage\chroma` |
-| `ModuleNotFoundError: config` | run commands from the project root, use `python -m scripts.verify_setup` |
+| Ollama is not running | Start Ollama or run `ollama serve` |
+| Model not installed | Run `ollama pull llama3.1:8b` |
+| Embedding model loading failed | Run `python -m scripts.download_models` |
+| First response timeout | Allow Ollama to load the model and retry |
+| PyTorch installation errors | Use Python 3.12 |
+| WinError 126 | Install Microsoft Visual C++ Redistributable |
+| PDF has no extractable text | Apply OCR before uploading |
+| ModuleNotFoundError: config | Execute commands from the project root |
+| Start fresh | Stop the app and remove `storage/chroma/` |
 
-## Documentation
+---
 
-- [`docs/CONCEPTS.md`](docs/CONCEPTS.md) – RAG, embeddings, chunking, BM25, RRF, MMR, hallucination… explained simply, plus the full data flow
-- [`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md) – project explanation, architecture, 30 Q&A, challenges, improvements, and how to describe your own contribution honestly
+## 📖 Additional Documentation
 
-## Publishing to GitHub
+- `docs/CONCEPTS.md` – RAG concepts, embeddings, chunking, BM25, RRF, MMR, and hallucination.
+- `docs/INTERVIEW_PREP.md` – Project architecture, technical explanation, 30 interview questions, challenges, improvements, and contribution guidance.
 
-```bat
+---
+
+## 🌟 Future Improvements
+
+Potential extensions for future versions:
+
+- OCR support for scanned PDF documents.
+- Support for additional document formats.
+- Better multilingual embedding models.
+- More advanced local reranking.
+- Persistent conversation history.
+- User authentication and multi-user support.
+- Improved evaluation using LLM-based assessment.
+- Docker-based deployment.
+- More detailed document-level analytics.
+
+---
+
+## 📸 Demo
+
+![Local RAG Chatbot Demo](Demo.png)
+
+---
+
+## 💻 GitHub
+
+Initialize and push the project:
+
+```bash
 git init
 git add .
-git commit -m "Local RAG document chatbot"
+git commit -m "Initial commit: Local RAG Document Chatbot"
+git branch -M main
+git remote add origin <YOUR_GITHUB_REPOSITORY_URL>
+git push -u origin main
 ```
 
-`.gitignore` already excludes `.venv`, `storage/` data and evaluation output. Add 2–3 screenshots to `screenshots/` and link them here.
+---
+
+**Built with Python, Streamlit, ChromaDB, Sentence Transformers, and Ollama.**
+
+*An offline-first RAG application demonstrating document ingestion, hybrid retrieval, grounded generation, source citations, and local LLM integration.*
