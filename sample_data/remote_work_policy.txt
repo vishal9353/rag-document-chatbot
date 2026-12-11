@@ -1,0 +1,18 @@
+Northwind Analytics - Remote Work Policy
+
+Eligibility
+Employees may work remotely up to 3 days per week with written manager approval.
+New joiners must complete their first 30 days fully on site before remote work begins.
+
+Core hours
+All employees must be reachable during core hours, 10:00 to 16:00 local time, even when working remotely.
+Meetings should be scheduled inside core hours whenever possible.
+
+Home office stipend
+Northwind pays a one-time home office stipend of USD 500 for remote employees.
+The stipend can be used for a desk, chair, monitor or similar equipment and must be claimed within 60 days of approval.
+
+Security requirements
+A company VPN must be used whenever company systems are accessed from outside the office.
+Lost or stolen laptops must be reported to the IT security desk within 24 hours.
+Employees must never use public Wi-Fi for client data without the VPN switched on.

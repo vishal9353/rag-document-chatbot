@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+# Local data: never commit user documents or vector stores
+storage/*
+!storage/.gitkeep
+
+# Generated evaluation output
+evaluation/results/
+
+.vscode/
+.idea/
