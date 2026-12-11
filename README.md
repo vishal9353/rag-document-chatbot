@@ -494,7 +494,7 @@ Potential extensions for future versions:
 
 ## 📸 Demo
 
-![Local RAG Chatbot Demo](Demo.png)
+![Local RAG Chatbot Demo](screenshots/Demo.png)
 
 ---
 
